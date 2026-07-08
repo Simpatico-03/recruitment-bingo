@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Recruiter Life Bingo — Genpact</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #181C23;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 12px 40px;
+  }
+  .header { text-align: center; margin-bottom: 16px; }
+  .genpact-logo { font-size: 22px; font-weight: 700; color: #FFAD28; letter-spacing: 1px; }
+  .tagline { color: #6D706B; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; margin-top: 2px; }
+  .title { color: #FFF2DF; font-size: 24px; font-weight: 700; margin: 8px 0 2px; }
+  .card-id { color: #6D706B; font-size: 11px; letter-spacing: 1px; }
+  .card-id span { color: #FFAD28; font-weight: 600; }
+
+  /* BINGO letters */
+  .bingo-header {
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    gap: 5px; width: 100%; max-width: 500px; margin-bottom: 5px;
+  }
+  .bingo-letter {
+    background: #FFAD28; color: #181C23;
+    font-size: 22px; font-weight: 800;
+    text-align: center; padding: 10px 0; border-radius: 8px;
+  }
+
+  /* Grid */
+  .grid {
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    gap: 5px; width: 100%; max-width: 500px;
+  }
+  .cell {
+    background: #282A27; border: 1.5px solid #444744;
+    border-radius: 8px; padding: 8px 6px;
+    text-align: center; cursor: pointer;
+    transition: all 0.15s ease;
+    display: flex; align-items: center; justify-content: center;
+    min-height: 80px; font-size: 11px; color: #FFF2DF;
+    line-height: 1.35; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    position: relative;
+  }
+  @media (max-width: 400px) {
+    .cell { min-height: 64px; font-size: 9.5px; padding: 5px 4px; }
+    .bingo-letter { font-size: 18px; padding: 8px 0; }
+    .title { font-size: 20px; }
+  }
+  .cell:hover:not(.marked):not(.free):not(.frozen) { background: #444744; border-color: #FFAD28; }
+  .cell.marked { background: #FFAD28; border-color: #FFAD28; color: #181C23; font-weight: 600; }
+  .cell.called-not-marked { border-color: #FFAD28; border-width: 2px; }
+  .cell.free { background: #FF4F59; border-color: #FF4F59; color: #FFFAF4; font-weight: 700; font-size: 10px; }
+  .cell.winning { background: #FFAD28; border-color: #FFF2DF; color: #181C23; animation: pulse 0.6s ease infinite alternate; }
+  @keyframes pulse {
+    from { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,173,40,0.4); }
+    to { transform: scale(1.04); box-shadow: 0 0 12px 4px rgba(255,173,40,0.3); }
+  }
+  .cell.frozen { cursor: default; opacity: 0.85; }
+
+  /* Autoplay toggle */
+  .autoplay-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    width: 100%; max-width: 500px;
+    background: #282A27; border: 1.5px solid #444744;
+    border-radius: 10px; padding: 10px 14px;
+    margin: 12px 0 8px;
+  }
+  .autoplay-label { color: #FFF2DF; font-size: 13px; font-weight: 600; }
+  .autoplay-label span { color: #6D706B; font-size: 11px; font-weight: 400; display: block; margin-top: 2px; }
+  .toggle { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0; background: #444744;
+    border-radius: 24px; cursor: pointer; transition: 0.2s;
+  }
+  .slider:before {
+    content: ''; position: absolute;
+    width: 18px; height: 18px; left: 3px; bottom: 3px;
+    background: #FFF2DF; border-radius: 50%; transition: 0.2s;
+  }
+  input:checked + .slider { background: #FFAD28; }
+  input:checked + .slider:before { transform: translateX(20px); background: #181C23; }
+
+  /* Called squares panel */
+  .called-panel {
+    width: 100%; max-width: 500px; margin-top: 8px;
+  }
+  .called-toggle {
+    background: #282A27; border: 1.5px solid #444744;
+    border-radius: 10px; padding: 10px 14px;
+    color: #FFF2DF; font-size: 13px; font-weight: 600;
+    cursor: pointer; width: 100%; text-align: left;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .called-toggle .count { color: #FFAD28; }
+  .called-toggle .chevron { color: #6D706B; transition: transform 0.2s; }
+  .called-toggle.open .chevron { transform: rotate(180deg); }
+  .called-list-wrap {
+    display: none; background: #282A27;
+    border: 1.5px solid #444744; border-top: none;
+    border-radius: 0 0 10px 10px;
+    padding: 8px 10px; max-height: 200px; overflow-y: auto;
+  }
+  .called-list-wrap.show { display: block; }
+  .called-pill-row {
+    display: flex; flex-wrap: wrap; gap: 5px; padding: 4px 0;
+  }
+  .cpill {
+    background: #181C23; border: 1px solid #444744;
+    border-radius: 20px; padding: 4px 10px;
+    font-size: 11px; color: #FFF2DF; line-height: 1.4;
+  }
+  .cpill.new-call {
+    border-color: #FFAD28; color: #FFAD28;
+    animation: fadeIn 0.4s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+  .no-calls { color: #6D706B; font-size: 12px; padding: 4px 0; }
+
+  /* Latest call banner */
+  .latest-call {
+    width: 100%; max-width: 500px;
+    background: #282A27; border: 1.5px solid #FFAD28;
+    border-radius: 10px; padding: 10px 14px;
+    margin-top: 8px; display: none;
+  }
+  .latest-call.show { display: block; }
+  .latest-call .lc-label { color: #FFAD28; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 3px; }
+  .latest-call .lc-text { color: #FFF2DF; font-size: 13px; font-weight: 600; line-height: 1.4; }
+
+  /* Buttons */
+  .actions {
+    margin-top: 12px; display: flex; flex-direction: column;
+    align-items: center; gap: 10px; width: 100%; max-width: 500px;
+  }
+  .btn-bingo {
+    background: #FF4F59; color: #FFFAF4; border: none;
+    border-radius: 10px; padding: 14px 0; font-size: 16px;
+    font-weight: 700; cursor: pointer; width: 100%;
+    letter-spacing: 0.5px; transition: background 0.15s;
+  }
+  .btn-bingo:hover { background: #e03a44; }
+  .btn-bingo:disabled { background: #444744; color: #6D706B; cursor: not-allowed; }
+  .btn-secondary {
+    background: transparent; color: #FFAD28;
+    border: 1.5px solid #FFAD28; border-radius: 10px;
+    padding: 10px 0; font-size: 13px; font-weight: 600;
+    cursor: pointer; width: 100%; transition: all 0.15s;
+  }
+  .btn-secondary:hover { background: #FFAD28; color: #181C23; }
+  .hint { color: #6D706B; font-size: 11px; text-align: center; margin-top: 2px; }
+
+  .not-quite {
+    background: #282A27; border: 1.5px solid #FF4F59;
+    border-radius: 10px; color: #FF4F59; padding: 10px 16px;
+    font-size: 13px; text-align: center;
+    width: 100%; max-width: 500px; margin-top: 8px; display: none;
+  }
+
+  /* Game over */
+  .game-over {
+    display: none; position: fixed; inset: 0;
+    background: rgba(24,28,35,0.95); z-index: 100;
+    flex-direction: column; align-items: center;
+    justify-content: center; text-align: center; padding: 24px;
+  }
+  .game-over.show { display: flex; }
+  .game-over-icon { font-size: 56px; margin-bottom: 12px; }
+  .game-over h2 { color: #FFAD28; font-size: 28px; font-weight: 800; margin-bottom: 8px; }
+  .game-over p { color: #FFF2DF; font-size: 15px; margin-bottom: 6px; }
+  .game-over .winner-id {
+    color: #FFAD28; font-weight: 700; font-size: 17px;
+    background: #282A27; padding: 8px 20px; border-radius: 8px;
+    margin: 10px 0 20px; letter-spacing: 1px;
+  }
+
+  /* Winner screen */
+  .winner-screen {
+    display: none; flex-direction: column; align-items: center;
+    width: 100%; max-width: 500px; margin-top: 16px;
+  }
+  .winner-screen.show { display: flex; }
+  .winner-banner {
+    background: #FFAD28; color: #181C23; border-radius: 12px;
+    padding: 18px 20px; text-align: center; width: 100%;
+    font-weight: 800; font-size: 18px; margin-bottom: 10px;
+  }
+  .winner-banner p { font-size: 13px; font-weight: 500; margin-top: 4px; color: #282A27; }
+  .share-text {
+    background: #282A27; border: 1.5px solid #444744;
+    border-radius: 10px; color: #FFF2DF; padding: 12px 16px;
+    font-size: 12px; width: 100%; text-align: center;
+    margin-bottom: 10px; word-break: break-all;
+  }
+
+  #confetti-canvas {
+    position: fixed; top: 0; left: 0;
+    width: 100%; height: 100%; pointer-events: none; z-index: 50;
+  }
+</style>
+</head>
+<body>
+<canvas id="confetti-canvas"></canvas>
+
+<div class="header">
+  <div class="genpact-logo">GENPACT</div>
+  <div class="tagline">Q3 Global Recruitment Townhall · 14th July 2026</div>
+  <div class="title">Recruiter Life Bingo</div>
+  <div class="card-id">Your card ID: <span id="card-id-display"></span></div>
+</div>
+
+<div class="bingo-header">
+  <div class="bingo-letter">B</div>
+  <div class="bingo-letter">I</div>
+  <div class="bingo-letter">N</div>
+  <div class="bingo-letter">G</div>
+  <div class="bingo-letter">O</div>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<!-- Latest call banner -->
+<div class="latest-call" id="latest-call">
+  <div class="lc-label">🔔 Just called</div>
+  <div class="lc-text" id="latest-call-text"></div>
+</div>
+
+<!-- Autoplay toggle -->
+<div class="autoplay-bar">
+  <div class="autoplay-label">
+    Auto-mark called squares
+    <span>Squares will mark themselves as Binx calls them</span>
+  </div>
+  <label class="toggle">
+    <input type="checkbox" id="autoplay-toggle" onchange="toggleAutoplay()">
+    <span class="slider"></span>
+  </label>
+</div>
+
+<!-- Called squares panel -->
+<div class="called-panel">
+  <button class="called-toggle" id="called-toggle-btn" onclick="toggleCalledPanel()">
+    <span>Squares called so far <span class="count" id="called-count-badge">(0)</span></span>
+    <span class="chevron">▼</span>
+  </button>
+  <div class="called-list-wrap" id="called-list-wrap">
+    <div class="called-pill-row" id="called-pill-row">
+      <div class="no-calls">No squares called yet. Game starts soon!</div>
+    </div>
+  </div>
+</div>
+
+<div class="not-quite" id="not-quite">
+  Not quite yet! Keep marking — you need a full row, column, or diagonal. 🎯
+</div>
+
+<div class="actions" id="actions">
+  <button class="btn-bingo" onclick="claimBingo()">🎉 BINGO!</button>
+  <div class="hint">Mark squares as Binx calls them. Get a full line to win!</div>
+  <button class="btn-secondary" onclick="confirmReset()" style="margin-top:4px;font-size:12px;padding:8px 0;opacity:0.6;">↺ Reset my card (testing only)</button>
+</div>
+
+<div class="winner-screen" id="winner-screen">
+  <div class="winner-banner">
+    🎊 YOU GOT BINGO! 🎊
+    <p>Drop your Card ID in the chat to claim your prize!</p>
+  </div>
+  <div class="share-text" id="share-text"></div>
+  <button class="btn-secondary" onclick="copyCardId()">Copy Card ID to share in chat</button>
+</div>
+
+<div class="game-over" id="game-over">
+  <div class="game-over-icon">🏆</div>
+  <h2>We have a winner!</h2>
+  <p>Game over — Card</p>
+  <div class="winner-id" id="winner-id-display"></div>
+  <p style="color:#6D706B;font-size:13px;">got BINGO first. Thanks for playing!</p>
+</div>
+
+<script>
+const SQUARES = [
+  "Followed a QRG and it actually worked 🎉",
+  "Helped a colleague figure out a Workday feature",
+  "Figured out a WD step without asking anyone",
+  "Wrote a JD from scratch and it turned out great",
+  "Had an intake call that gave you everything you needed",
+  "Sourced someone on LinkedIn who applied the same day",
+  "Closed a req that had been open since before you joined",
+  "Filled an 'urgent, critical, ASAP' role — in record time",
+  "Hit your target and immediately got a higher one",
+  "Convinced a candidate to stay when they were ready to drop",
+  "Scheduled an interview that got rescheduled. Twice.",
+  "Heard 'let's put this role on hold' after 6 rounds",
+  "Attended a call about a call about a meeting",
+  "Described your job to someone outside HR and gave up halfway",
+  "A candidate ghosted after accepting",
+  "Screenshot something just to have proof it happened",
+  "Said 'let me check on that' and opened Excel instead",
+  "Helped a teammate figure something out this quarter",
+  "Made a hire you're genuinely proud of",
+  "Got a 'thank you' from a hiring manager this quarter",
+  "Taught someone something new this month",
+  "Had a week where everything just... worked",
+  "Celebrated a colleague's win in a group chat",
+  "Made a connection between a candidate and a role that just felt right"
+];
+
+const STORAGE_KEY = 'genpact_bingo_card';
+const GAME_KEY = 'genpact_bingo_game';
+const CALLER_KEY = 'genpact_bingo_caller';
+const AUTOPLAY_KEY = 'genpact_bingo_autoplay';
+
+let cardId = '', shuffled = [], marked = new Array(25).fill(false);
+let gameOver = false, iAmWinner = false;
+let autoplay = false;
+let calledPanelOpen = false;
+let lastCalledCount = 0;
+
+function seededRandom(seed) {
+  let s = seed;
+  return () => { s = (s * 1664525 + 1013904223) & 0xffffffff; return (s >>> 0) / 0xffffffff; };
+}
+function shuffle(arr, seed) {
+  const rng = seededRandom(seed), a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function generateCardId() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let id = 'RLB-';
+  for (let i = 0; i < 6; i++) id += chars[Math.floor(Math.random() * chars.length)];
+  return id;
+}
+function idToSeed(id) {
+  let h = 0; for (let c of id) h = ((h << 5) - h) + c.charCodeAt(0); return Math.abs(h);
+}
+function loadOrCreate() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) { const d = JSON.parse(saved); cardId = d.cardId; shuffled = d.shuffled; marked = d.marked; }
+  else { cardId = generateCardId(); shuffled = shuffle(SQUARES, idToSeed(cardId)); marked = new Array(25).fill(false); save(); }
+}
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify({ cardId, shuffled, marked })); }
+
+// Get square text for grid position i
+function squareAt(i) { return i === 12 ? null : (i < 12 ? shuffled[i] : shuffled[i - 1]); }
+
+// Which called squares appear on this card (by grid index)
+function getCalledOnCard(calledTexts) {
+  const set = new Set(calledTexts);
+  const result = [];
+  for (let i = 0; i < 25; i++) {
+    if (i === 12) continue;
+    if (set.has(squareAt(i))) result.push(i);
+  }
+  return result;
+}
+
+function getCalledSquares() {
+  const raw = localStorage.getItem(CALLER_KEY);
+  if (!raw) return [];
+  try {
+    const indices = JSON.parse(raw);
+    const ORDERED = [
+      "Got logged out. Again. Mid-task.",
+      "Logged back in only to get logged out again",
+      "Refreshed the page and prayed 🙏",
+      "Described your job to someone outside HR and gave up halfway",
+      "A hiring manager rejected a candidate with no reason given",
+      "Attended a call about a call about a meeting",
+      "Heard 'let's put this role on hold' after 6 rounds",
+      "Opened 4 tabs of the same page hoping one would load",
+      "A candidate ghosted after accepting",
+      "Said 'let me check on that' and opened Excel instead",
+      "Scheduled an interview that got rescheduled. Twice.",
+      "Wrote a JD from scratch and it turned out great",
+      "Screenshot something just to have proof it happened",
+      "Closed Workday and reopened it like that would help",
+      "Hit your target and immediately got a higher one",
+      "Sourced someone on LinkedIn who applied the same day",
+      "Filled an 'urgent, critical, ASAP' role — in record time",
+      "Closed a req that had been open since before you joined",
+      "Had an intake call that actually gave you everything you needed",
+      "Helped a teammate figure something out this quarter",
+      "Got a 'thank you' from a hiring manager this quarter",
+      "Taught someone something new this month",
+      "Had a week where everything just... worked",
+      "Made a hire you're genuinely proud of"
+    ];
+    return indices.map(i => ORDERED[i]).filter(Boolean);
+  } catch(e) { return []; }
+}
+
+function syncCalledSquares() {
+  const called = getCalledSquares();
+  const badge = document.getElementById('called-count-badge');
+  badge.textContent = '(' + called.length + ')';
+
+  // Update latest call banner
+  if (called.length > 0) {
+    const latest = called[called.length - 1];
+    document.getElementById('latest-call-text').textContent = latest;
+    document.getElementById('latest-call').classList.add('show');
+  } else {
+    document.getElementById('latest-call').classList.remove('show');
+  }
+
+  // Update called pills
+  const row = document.getElementById('called-pill-row');
+  row.innerHTML = '';
+  if (called.length === 0) {
+    row.innerHTML = '<div class="no-calls">No squares called yet. Game starts soon!</div>';
+  } else {
+    called.forEach((text, idx) => {
+      const pill = document.createElement('div');
+      pill.className = 'cpill' + (idx === called.length - 1 ? ' new-call' : '');
+      pill.textContent = text;
+      row.appendChild(pill);
+    });
+  }
+
+  // Autoplay: mark squares on card that have been called
+  if (autoplay && !gameOver) {
+    const onCard = getCalledOnCard(called);
+    let changed = false;
+    onCard.forEach(i => { if (!marked[i]) { marked[i] = true; changed = true; } });
+    if (changed) { save(); renderGrid(); }
+  } else {
+    // Just highlight called-but-not-marked cells
+    highlightCalledCells(called);
+  }
+
+  lastCalledCount = called.length;
+}
+
+function highlightCalledCells(calledTexts) {
+  const onCard = new Set(getCalledOnCard(calledTexts));
+  document.querySelectorAll('.cell').forEach((cell, i) => {
+    if (onCard.has(i) && !marked[i] && !cell.classList.contains('free')) {
+      cell.classList.add('called-not-marked');
+    } else {
+      cell.classList.remove('called-not-marked');
+    }
+  });
+}
+
+function toggleAutoplay() {
+  autoplay = document.getElementById('autoplay-toggle').checked;
+  localStorage.setItem(AUTOPLAY_KEY, autoplay ? '1' : '0');
+  syncCalledSquares();
+}
+
+function toggleCalledPanel() {
+  calledPanelOpen = !calledPanelOpen;
+  document.getElementById('called-list-wrap').classList.toggle('show', calledPanelOpen);
+  document.getElementById('called-toggle-btn').classList.toggle('open', calledPanelOpen);
+}
+
+function getLines() {
+  const lines = [];
+  for (let r = 0; r < 5; r++) lines.push([r*5,r*5+1,r*5+2,r*5+3,r*5+4]);
+  for (let c = 0; c < 5; c++) lines.push([c,c+5,c+10,c+15,c+20]);
+  lines.push([0,6,12,18,24]); lines.push([4,8,12,16,20]);
+  return lines;
+}
+function isMarked(i) { return marked[i] || i === 12; }
+function checkBingo() { return getLines().some(l => l.every(i => isMarked(i))); }
+function getWinningLines() { return getLines().filter(l => l.every(i => isMarked(i))); }
+
+function renderGrid() {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  document.getElementById('card-id-display').textContent = cardId;
+  const called = getCalledSquares();
+  const calledOnCard = new Set(getCalledOnCard(called));
+
+  for (let i = 0; i < 25; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    if (i === 12) {
+      cell.classList.add('free');
+      cell.innerHTML = '⭐<br><small style="font-size:9px;line-height:1.3">Still here.<br>Still standing.</small>';
+      cell.onclick = () => toggleCell(i);
+    } else {
+      cell.textContent = squareAt(i);
+      cell.onclick = () => toggleCell(i);
+    }
+    if (marked[i]) { cell.classList.add('marked'); }
+    else if (calledOnCard.has(i) && !autoplay) { cell.classList.add('called-not-marked'); }
+    if (gameOver) cell.classList.add('frozen');
+    grid.appendChild(cell);
+  }
+  highlightWinningCells();
+}
+
+function toggleCell(i) {
+  if (gameOver) return;
+  marked[i] = !marked[i];
+  save(); renderGrid();
+  document.getElementById('not-quite').style.display = 'none';
+}
+
+function highlightWinningCells() {
+  if (!iAmWinner) return;
+  const winning = new Set(getWinningLines().flat());
+  document.querySelectorAll('.cell').forEach((cell, i) => {
+    if (winning.has(i)) { cell.classList.add('winning'); cell.classList.remove('free', 'called-not-marked'); }
+  });
+}
+
+function claimBingo() {
+  if (!checkBingo()) {
+    const nq = document.getElementById('not-quite');
+    nq.style.display = 'block';
+    setTimeout(() => nq.style.display = 'none', 3000);
+    return;
+  }
+  iAmWinner = true; gameOver = true;
+  localStorage.setItem(GAME_KEY, JSON.stringify({ winnerId: cardId, ts: Date.now() }));
+  document.getElementById('actions').style.display = 'none';
+  document.getElementById('winner-screen').classList.add('show');
+  document.getElementById('share-text').textContent = '🎉 BINGO! Card ID: ' + cardId;
+  renderGrid(); launchConfetti();
+}
+
+function copyCardId() {
+  navigator.clipboard.writeText('🎉 BINGO! My Card ID: ' + cardId).then(() => {
+    const btn = document.querySelector('#winner-screen .btn-secondary');
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => btn.textContent = 'Copy Card ID to share in chat', 2000);
+  });
+}
+
+function showGameOver(winnerId) {
+  if (iAmWinner) return;
+  gameOver = true;
+  document.getElementById('winner-id-display').textContent = winnerId;
+  document.getElementById('game-over').classList.add('show');
+  renderGrid();
+}
+
+function checkGameState() {
+  const gs = localStorage.getItem(GAME_KEY);
+  if (gs) {
+    try {
+      const { winnerId } = JSON.parse(gs);
+      if (winnerId && winnerId !== cardId && !iAmWinner) showGameOver(winnerId);
+    } catch(e) {}
+  }
+}
+
+function fullReset() {
+  localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(GAME_KEY);
+  cardId = ''; shuffled = []; marked = new Array(25).fill(false);
+  gameOver = false; iAmWinner = false; lastCalledCount = 0;
+  document.getElementById('actions').style.display = 'flex';
+  document.getElementById('winner-screen').classList.remove('show');
+  document.getElementById('game-over').classList.remove('show');
+  document.getElementById('not-quite').style.display = 'none';
+  document.getElementById('latest-call').classList.remove('show');
+  loadOrCreate(); renderGrid(); syncCalledSquares();
+}
+
+function confirmReset() {
+  if (confirm('Reset your card? Clears marks and gives a new card. Testing only.')) fullReset();
+}
+
+window.addEventListener('storage', (e) => {
+  if (e.key === 'genpact_bingo_reset') { fullReset(); return; }
+  if (e.key === CALLER_KEY) { syncCalledSquares(); }
+  if (e.key === GAME_KEY) {
+    if (!e.newValue) return;
+    try {
+      const { winnerId } = JSON.parse(e.newValue);
+      if (winnerId && winnerId !== cardId) showGameOver(winnerId);
+    } catch(e) {}
+  }
+});
+
+function launchConfetti() {
+  const canvas = document.getElementById('confetti-canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+  const colors = ['#FFAD28','#FF4F59','#FFF2DF','#FFFAF4','#6D706B'];
+  const pieces = Array.from({length: 120}, () => ({
+    x: Math.random()*canvas.width, y: -10,
+    r: Math.random()*7+3, color: colors[Math.floor(Math.random()*colors.length)],
+    speed: Math.random()*3+2, drift: (Math.random()-0.5)*2,
+    rot: Math.random()*Math.PI*2, spin: (Math.random()-0.5)*0.2
+  }));
+  let frame = 0;
+  function draw() {
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    pieces.forEach(p => {
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = p.color; ctx.fillRect(-p.r,-p.r/2,p.r*2,p.r); ctx.restore();
+      p.y+=p.speed; p.x+=p.drift; p.rot+=p.spin;
+    });
+    frame++;
+    if (frame < 180) requestAnimationFrame(draw);
+    else ctx.clearRect(0,0,canvas.width,canvas.height);
+  }
+  draw();
+}
+
+// Init
+autoplay = localStorage.getItem(AUTOPLAY_KEY) === '1';
+document.getElementById('autoplay-toggle').checked = autoplay;
+loadOrCreate();
+renderGrid();
+checkGameState();
+syncCalledSquares();
+setInterval(() => { syncCalledSquares(); checkGameState(); }, 2000);
+</script>
+</body>
+</html>
